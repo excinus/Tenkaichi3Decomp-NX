@@ -4560,3 +4560,153 @@ converted for it has its 2D at its true shape across the whole width, the way th
 - `BT3_CLIP_LOG=1` (testing) lists each clip a converted screen draws, once: the names the table goes by.
 - Checked: the recording at 16:9 with the layout chosen, by picture (title, main menu, character select, stage
   select, VS); with it not chosen, the 28 screenshots as before, both with "4:3" and with "Stretched".
+
+## Screen reader: the settings window and Dragon Net Battle (2026-10-30)
+
+The settings window (F1, START + SELECT) and Dragon Net Battle are Dear ImGui's windows, drawn over the picture,
+so a11y_game.c cannot see them: until now only the question before the game closes was said (`build_quit`), and
+the window said nothing, on Linux and on Windows. Now the item under the
+keyboard's or the controller's focus is said as the window shows it: its label, its value and its state, and the
+window's name and its tab when they change. File: `port/src/gs/ui_a11y.cpp`; calls from ui.cpp (`UiA11y_Frame`,
+`UiA11y_End`, `UiA11y_Radio` after the three radio buttons).
+
+What is said: on opening, "Settings, Video tab" and the focused item; a tab ("Effects, tab", "Audio, tab,
+selected"; "Controls tab" when the shoulder buttons change it); a list ("Aspect ratio, 16:9, combo box", its
+choices when it is open, the new choice when it closes); a checkbox ("V-sync, not checked", then "checked" when it
+is changed); a slider ("Music, 100%", "editing" once it is taken with Cross / Space, then each new value); a
+radio button ("Player 2, not selected"); a collapsing header ("Sticks, triggers and vibration, expanded"); a
+button ("Reset to defaults, button"); "unavailable" for a disabled item. A list or field whose label is hidden
+("##name") is named by the text before it on its line, or after it. The item's tooltip (SetItemTooltip, 58 of them)
+is said after it, queued, when the tooltip comes up for the focused item: the description a seeing player gets,
+after the same moment; long ones in pieces of at most 900 bytes ending with a sentence (a message of a11y.c holds
+1024). Closing the window says "Back to the game", as the exit question does. A new focus interrupts what was
+being said. Nothing is said while the speaker is off (`PortA11y_On`, new in a11y.c).
+
+**How it sees the items.** Dear ImGui has hooks for its test engine: with `IMGUI_ENABLE_TEST_ENGINE` it calls
+`ImGuiTestEngineHook_ItemAdd` for each item (its id and place) and `ImGuiTestEngineHook_ItemInfo` with its label and,
+for a checkbox or a tree node, whether it is checked or open. The define changes no structure of the library (the
+context's `TestEngineHookItems` is there either way; the define adds enum values and the calls), and the hooks are
+called only while `TestEngineHookItems` is on, which `UiA11y_Frame` sets while one of the two windows is open and the
+speaker is on. `port/tools/undefined.py` gives the define to the game's C++ (the library and gs/*.cpp); the setup's
+copy of the library (port/setup/build.sh) has it too since the section below. A library object built before the define has no
+hooks: delete `port/build/obj/cxx_imgui*.o` once (a release build starts clean).
+
+What an item shows besides its label (a slider's number, a combo's choice) reaches no hook. One change to the
+library gives it: `ImDrawList::AddText` (imgui_draw.cpp, marked "BT3 port", inside `#ifdef IMGUI_ENABLE_TEST_ENGINE`)
+hands each text it draws to `ImGuiA11yHook_Text`, and the text drawn while the focused item is the last item
+(`g.LastItemData.ID`) is that item's: its label and its value, in their order; the label (ItemInfo's, up to "##")
+is told from the value by being equal to it, and a combo, which has no ItemInfo, draws its choice and then its
+label. A text that is no item of its own (`ImGui::Text`) is kept for the item after it on its line, or the one before
+it. A tooltip's text is told by its window (`ImGuiWindowFlags_Tooltip`) and said only while the navigation cursor
+is shown (`g.NavCursorVisible`), never for the mouse. Two orders of the library are allowed for: a tab says its
+label (ItemInfo) before it is added (`TabItemEx`), so a focused tab starts in ItemInfo; and the radio button gives
+no checked state, so ui.cpp tells it (`UiA11y_Radio`).
+
+Not in it: a field or slider is not called one (ImGui's hooks give both only "inputable"); "editing" is said when
+one is taken. Typed letters in a field are not echoed. Text that is no item (the update panel's line, "Active GPU",
+"View: ...") cannot be focused and is said only as a label of the item beside it. No position ("3 of 12"). The
+Spanish file has no lines for the new words (tab, selected, checked, not checked, combo box, editing, button,
+expanded, collapsed, unavailable, "%s tab"): they are said in English until a11y_es.txt has them
+(`a11y_missing=1` lists them).
+
+Tests (Windows 11, the release container's build of this tree, a copy without prism.dll so that only the log took
+the speech: `BT3_A11Y_LOG`; its own settings and saves; keys sent to the window as a keyboard's, with their scan
+codes): opening and closing; the Video tab's combo boxes, a list opened and a choice taken ("4:3 (original)",
+"16:10", then "Aspect ratio, 16:10, combo box"), a checkbox checked and unchecked; the tab bar walked and the Audio
+and Controls tabs chosen; a volume slider taken and moved (100%, 98%, 96%); the Controls tab's checkbox, the
+Player 2 radio button chosen ("selected"), the controller combo, the collapsing header, a tooltip of 600 bytes
+whole. Screenshots matched what was said. Then the build in a player's own game folder with Prism 0.18.3 and
+NVDA on Windows: the window spoken, by the player's report. Not tested: a controller; Dragon Net Battle's window (the same code: its tabs, fields and radio buttons); Linux and macOS
+(the change is the same C++; not built here).
+
+## Screen reader: the setup window (2026-10-30)
+
+The setup window (`Tenkaichi3Decomp-setup`, port/setup/setup.cpp) said nothing to a screen reader: the first thing a
+player meets, before the game's own speech. It speaks now, through the same speaker as the game (Prism, when
+prism.dll is beside the program; `a11y=0` in a bt3_settings.txt beside it turns it off; `BT3_A11Y_LOG` for tests).
+port/setup/build.sh builds gs/a11y.c, gs/ui_a11y.cpp and plat_settings.c into it and gives Dear ImGui's item hooks
+(`IMGUI_ENABLE_TEST_ENGINE`) to its C++, so the focused control is said as in the settings window above. setup.cpp
+says the rest:
+
+- a page as it comes up, interrupting: its heading and its text ("Tenkaichi3Decomp. This sets the game up ...
+  Choose your disc image ... Needs about 4 GB of free space ..."; "Setting up. You can leave this running ...";
+  "Ready to play. The game is installed and its demo fight ran correctly ..."; "Setup stopped. ...", its reason and
+  any missing tools with their packages). The focused control is said after it, queued (`UiA11y_QueueNext`).
+- each step as it starts and ends ("Game data, step 2 of 3", "Disc image done: the USA release, checksums match"),
+  and the unpacking's progress every 10% (its note comes for every percent), queued.
+- a disc image chosen with Browse (the system's own file dialog, which the screen reader reads) or dropped on the
+  window: "Disc image: <file name>"; "Disc image: that file does not exist." under the field, once the field is left.
+- the two text fields by name and text ("Disc image, D:\...\disc.iso, text field"): a field's text is drawn with
+  `ImFont::RenderText`, not `ImDrawList::AddText`, so the hook above never sees it; `UiA11y_Field(name, text)`
+  after the field gives both. While a field is being typed in its text is not said at every letter.
+- F2 says the last words again (`PortA11y_Event`).
+
+Two changes a keyboard user sees too: when the page changes, the keyboard's focus goes to the new page's first
+control (`ImGui::NavInitWindow`). Before, it stayed on the button pressed on the page before (Install, Cancel), which
+the new page does not have, and Tab did nothing until the mouse was used. And the window is begun as "###setup"
+(no name; it has no title bar, so nothing visible changes) so that the page's heading is said instead of "setup".
+The self-test's game is started without `BT3_A11Y_LOG` (native.cpp), which would have started the setup's log over.
+
+The command line way stays: `Tenkaichi3Decomp-setup --install <disc image>` prints its steps as text.
+
+Tests (Windows 11, the release container's setup build in a fresh copy of the v0.1.39.2 release folder without
+prism.dll, speech to `BT3_A11Y_LOG`, keys sent as a keyboard's): the first page and its fields; a path that does not
+exist; Tab through every control to Install; the whole installation from a USA disc image (every step, progress,
+"Ready to play" after 15 s); Cancel during the unpacking ("Setup stopped ... Cancelled ..."), the stopped page's
+buttons; Tab on the "Ready to play" page after an installation and when the setup is started again on a folder set
+up before; F2. Linux build: compiled and linked in the container, not run. Not tested: real speech through Prism,
+a controller, the European disc's field with a real image, the Linux and macOS windows.
+## Widescreen menus: the user's second round (2026-10-31)
+
+- The main menu's selected plate's streak: a piece as wide as the 4:3 screen at some places of the column, it was
+  stretched across the picture when scrolling up; the main menu's edge-anchored clips now keep such pieces at their
+  true shape too, as the other screens' do.
+- The message windows' text (`mc_message_text`) against the left edge on every screen, as on the main menu.
+- The game's dialogs (save, load, quit, overwrite: `Dialog_Draw`, src/sys/dialog.c) a page of their own (50) at
+  their true shape, in the menus only. A piece covering the whole screen, all its width and height, fills in the
+  parts that keep wide pieces at their true shape (a popup's dimming of what is behind it).
+- The title (1) keeps its wide pieces at their true shape: its logo was stretched. The copyright page before it
+  (51) at its true shape with black beside it.
+- Evolution Z's character customising (37): the roster, the name plates, the picture and the type and stats panel against the left edge, the zenni, Ability Limit and Character Z Points against the right (the user's choice), by clip name; the page's own pieces (the panels' frames) against the edge of the half they start in (part `PORT_MENU_SPLIT`, marker 0x2F, anchor 21).
+- The item shop's Item Exchange: its list's rows, tabs and price bar at their true shape with their text (only pieces taller than 100 lines of its page fill: its room); the price's digits (`mc_shop_num_*`) in the bar, the counters' digits (`mc_pay_num_*`, `mc_item_num_*`) against the right edge. Seen on the user's recording of a new game.
+- The item shop's purchase question and item explanation windows (`mc_reconfir_plate_*`, `mc_item_details*`), its list rows and their text at their true shape whatever their size (`PORT_MENU_CENTER_ALL`): the explanation's frame, taller than 100 lines, was taken for the room and filled. The counters' rule (anchor 17) ends at line 114: an explanation's count badge just below stays in its window.
+- Tenkaichi Budokai Online's letters (src/menu/port_screen.c) narrowed by `Port_MenuTextNarrow` (3/4 at 16:9 with Widescreen menus; 1 otherwise), as its page is stretched; its message window's text (page 52) from the left at its true shape.
+- Not of the layout: the Data Center's replay list is read without the memory card window and its waits (`save_quick`, flow 7, src/sys/mcflow_a.c); a card error or a damaged file's question opens the window as the game has it.
+- Ultimate Battle (31): its plates and their labels (`mc_menu_plate_*`) CENTER_ALL: a plate sliding by a pixel was at one frame exactly as wide as the 4:3 screen, taken for scenery and stretched with its label.
+- The versus menu (16): its movie drawn under LEFT_ALL (src/menu/menu_g_c.c), so the windows' bodies, which are the movie's own shapes, slide in with their rows against the left edge (they came in split in two); its named clips with no rule of their own as the page's. `menu_piece_moving` ignores a jump of more than 128 in a frame: the window of values put off the 4:3 screen as the settings open was taken for sliding and shown for a frame.
+- Character Reference's pages of a character (53: details, introduction, voice, commentary, costume, model): the whole 4:3 page in the middle at its true shape (the introduction's window was cut in half, the panel behind the lines too, the voice's play button was off the middle); its list (17) as before.
+- Character Reference, second round (the user): its list (17, `PORT_MENU_PAGE_LIST`, marker 0x31) has its window's body, the page's pieces right of x 100 above line 400, against the right edge with its scroll bar's frame, the track inside the frame as on the 4:3 screen. A character's pages (53, `PORT_MENU_PAGE_EDGE_TOP`, marker 0x30): the picture and its arrows on the left, the name, the panel and the choices on the right (page pieces at the edges as on the list; the panels `mc_ch_base_*` by the edge they touch, measured), the introduction's window (page pieces starting below line 200) and its text and the voice's button in the middle, the band behind the title (`mc_window_up_*`) across the width, Chi-Chi's commentary in the message window from the left with her on the right.
+- The versus menu, second round: the battle settings' window in the middle (its movie drawn under CENTER_ALL while they are open, `Port_MenuDuelSettings`, their names and values with it), the window of modes on the left; its scenery, pieces as wide as the 4:3 screen reaching its bottom, fills in those parts too (marker 0x32), as do its clouds and smoke (`mc_kumo`, `mc_kemuri_*`): it ended at the 4:3 edge behind Vegeta and Nappa.
+- Character Reference, third round (the user): its list's title band (`mc_window_up_*`) across the width too; on a character's pages the dark veil over the right of the 4:3 screen (a page piece from x 320 to its right edge, the whole height, behind the introduction and the commentary) across the whole picture.
+- Fourth round (the user): the veil from the picture's right edge (256 x the narrowing) to the right edge, the picture bright as on the 4:3 screen, and while it slides in too (the whole height, not only at rest); the band behind a character page's title is two page pieces, 0..256 and 256..512, which parted at the middle (the more at 21:9): across the width. Seen at 16:9 and 21:9.
+- Fifth round (the user: the darkening came in from the right): while the veil fades in it was taken by the corner clouds' rule of part 18 (a page piece from the top edge in the right half, against the right edge) ahead of its own; its rule is now first.
+- The title (1): its default part CENTER_FREE (not cut at the 4:3 screen's edges): the characters' picture goes on past them (Piccolo's cape at the top right, seen in the user's PCSX2 dump); its plates parked off the screen keep their own rule. Approved shot 150 changes accordingly.
+- Sim Dragon's day (32, from the user's recordings): the fighter's panels (`mc_at_plate`, `mc_df_plate`, `mc_plate_potara*`) against the left edge (cut there on the 4:3 screen); the portrait and health bar (`mc_chara_pt_plate`) there too, 24 lines up, level with the Z points counter (`PORT_MENU_LEFT_UP`, marker 0x34); the counter (`mc_point_plate`) centred above the monitor (`PORT_MENU_CENTER_NUDGE`, marker 0x33: 18 to the right after the narrowing); the commands (`mc_sim_botan*`) and the turn timer (`mc_icon_timer`) against the right (all the user's choices). Its pause window (movie `SIMDAY_FL_MENU`, src/menu/menu_q_b.c) is drawn under CENTER_ALL: the labels not chosen are pieces exactly as wide as the 4:3 screen, which the page filled with (stretched); the chosen one is enlarged, so not as wide.
+- Dragon History's result, the window of what was won ("Battle Unlocked!", `GetWin_Draw`, src/menu/menu_c_c.c): a page of its own (54, CENTER_ALL) in the middle, its title, rows and text with it (the screens' title rule, `mc_title*` against the left, not on 54); the static over it (`mc_noise`) with it, not across the width. From the user's recording.
+- The default layout since 0.1.39.3 (the user's decision): `menus_wide` defaults to 1 (port/src/plat_stub.c), still labelled "Widescreen (beta)". A player who chose Stretched or 4:3 in F1 has both settings saved and keeps that; an older "Menus in 4:3" (menus_43 alone) wins over it in `Port_MenusWide`. Tests that compare with the 4:3 or Stretched pictures set `BT3_MENU_WIDE=0`.
+
+## F1 > Tech: the community's fixes of the game's mechanics (2026-11-01)
+
+From the community package "BT3 PS2 Port Gameplay Source" v0.3.1 (Z Counter 2 v0.9.0, Bombardment v2.2; AGPL-3.0,
+the repository's own license). Its six files are `port/src/bt3_{zcounter2,bombardment,gameplay_rules}.c` and
+`port/include/` alike; its integration patch is applied to five battle files under PORT (the PS2 build is unchanged).
+
+- **Z Counter fix** (`tech_zcounter2`): a valid Z Counter (Up + attack) that the game loses when a movement changes the
+  defender's collision pose in the same update is kept: at the movement input the fighter's neutral pose is copied
+  (672,268 bytes of private state) and an incoming attack in that update is tested against it with the game's own
+  counter / guard code. The input timing, cooldown and requirements are the game's.
+- **Bombardment fix** (`tech_bombardment`): in a dash after a completed smash blast (0xB1), the first body-contact stop
+  waits one update when the next smash blast is exactly one update short of its six (blast held 5 updates, no
+  Charge / Rush), so the chain is not broken. Uses the fighter's dash work[2].
+- Both off by default; read when the roster is set up (src/battle/btl_char_mgr.c: a fight's start), ended when it is
+  freed. Never in an online session (both sides would have to agree: they keep the game's rules) and never while a
+  replay is played back (`BtlGame_IsReplay` in the flag queries: it was recorded with the game's rules).
+- Changed from the package: off, the call sites run the game's own code exactly (the package's helpers wrote the
+  fighter's work[2] even when off); its activation is the F1 settings instead of always on; its 672 KB state is not
+  in make_state.py's PORT_STATE: it is never used online, so it stays out of the rollback snapshots and the digest.
+  If the fixes are ever offered online, they need both sides' agreement in the match setup and that state in
+  PORT_STATE.
+- Checked: the attract demo's fight values (BT3_HASH, third column) are identical to main's on all 3,462 frames, with
+  the fixes off and with them on (on, the CPU fighters never reach the Z Counter's movement input: no capture; the
+  demo is not a replay). A fight with the fixes on, played by a person, is still to be done (the package's author did
+  not play one either).

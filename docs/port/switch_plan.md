@@ -314,7 +314,11 @@ port.
   the next number unless one is typed, notes typed in, optionally a pre-release. The notes
   (`port/switch/release/notes.sh`) say which version of the original it is, how to install, and the fork's own
   changes since the last Switch release; the game shows them as "What's new".
-- **Following the original** (`follow-upstream.yml`, every 6 hours or by hand): its newest published release, when
+- **Following the original**: **off since 2026-12-29** (the workflow disabled in the repository's Actions tab, the player's
+  choice): the original is merged by hand when it has something wanted. From 0.1.39.3 on its releases conflicted with the
+  Switch's lines; the workflow then opens an issue and waits, but Issues are off in this repository, so every run
+  failed instead, every 6 hours. To use it again: turn Issues on first, then enable the workflow. What it does
+  (`follow-upstream.yml`, every 6 hours or by hand): its newest published release, when
   the default branch does not have it, is merged; a conflict opens an issue (label `upstream-follow`) and nothing is pushed. The
   merge is built, and so is the last Switch release's tree, at the same path with the same number and key (the
   build is reproducible: two builds of one source were the same file for file, 2026-10-30), and the two are
@@ -921,3 +925,16 @@ exit lock); the art files sent. Changed:
   controller that changes kind (a pair split by the Controllers screen) is put back as a new one, so its name, and
   with it the stick as d-pad in the menus, is right;
 - the launcher's text screen only when something goes wrong (a normal start shows nothing before the game).
+
+### 2026-12-29: the original's v0.1.39.6, merged by hand
+
+Two conflicts, both of lines next to each other (`net_update.c`: the Mac's release zip beside the Switch's; `ui.cpp`:
+`imgui_internal.h`, now included for every system). New for the Switch: script mods (Lua 5.4, `port/src/gs/mods.c`; the
+examples are in `mods/`, all switched off), the settings window's Mods and Tech tabs, more of the widescreen menus.
+What git could not see:
+- `package.py` lists the Switch's folder by itself: `mods/` and Lua's licence added there;
+- the menu layout "Widescreen" is the original's default since 0.1.39.3 for a player who never chose one: the options
+  screen is a page of 4:3 shapes then, so the controller page takes the Joy-Con drawn for 4:3 (`plat_nxart.c`);
+- `modern_look`'s vivid colours, ambient shadows and energy light are drawn by SDL_GPU's back end only: on the Switch the
+  mod gives the anime shading and the rim light.
+Not yet run on a console.
