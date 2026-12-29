@@ -236,6 +236,8 @@ void Port_NxIconArt(void *boot) {
 /* res: the options screen's pack, unpacked, of `size` bytes. */
 void Port_NxOptionArt(void *res, uint32_t size) {
     extern int Port_PageAspectMilli(void); /* plat_stub.c: the shape of the page the menus are shown on */
+    extern int Port_MenusWide(void);       /* ... the menu layout "Widescreen": the page's 2D at its 4:3 shape */
+    int page = Port_MenusWide() ? 1333 : Port_PageAspectMilli();
     uint8_t *pack = res, *sec;
     uint32_t i, v = 0;
     Tex t;
@@ -247,7 +249,7 @@ void Port_NxOptionArt(void *res, uint32_t size) {
     dump_once("bt3_art_options.bin", res, size);
     sec = pack + ((rd32(pack + 21 * 4) >> 2) << 2);
     for (i = 1; i < sizeof(kJoyconPage) / sizeof(kJoyconPage[0]); i++) { /* the picture made for the nearest shape */
-        if (abs(kJoyconPage[i] - Port_PageAspectMilli()) < abs(kJoyconPage[v] - Port_PageAspectMilli())) {
+        if (abs(kJoyconPage[i] - page) < abs(kJoyconPage[v] - page)) {
             v = i;
         }
     }

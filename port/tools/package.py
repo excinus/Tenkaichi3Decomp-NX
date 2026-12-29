@@ -45,7 +45,7 @@ In the game, F1 opens the settings: resolution, widescreen, controls and sound.
 With the European languages added, the first launch shows a language list in the game window before loading game or memory card data. Change it later with F1 > UI > Language.
 Saves are kept in saves/. A file placed in gamedata/mods/<same path as the original> replaces the original.
 Texture packs (PCSX2 naming, .dds or .png) go into textures/, stages and music from outside the disc into
-stages/ and songs/: see the note in each folder.
+stages/ and songs/: see the note in each folder. Script mods (Lua) go into mods/: see mods/README.txt.
 F1 > UI has three font settings, all starting on "Original": "Menu font" draws menu labels, "Battle font" draws
 announcements and HUD text, and "Dialogue / UI font" draws the game's ordinary text. Their fonts and licences are
 in fonts/. To add a .ttf, put it there and list it in fonts.tsv. The third column says where it can be used:
@@ -119,6 +119,24 @@ Added songs are not written to your save, and they are not offered in an online 
 """
 
 
+MODS_NOTE = """Script mods.
+
+Each mod is a folder here with a file mod.lua in it (a Lua script): mods/<name>/mod.lua. A mod can draw over the
+game's picture, read the fight (health, ki, positions) and change how the fight camera is shown. It cannot change a
+fight, read or write files or reach the network, so mods can be used in an online match.
+
+In the game, F1 > Mods lists them: switch each on or off, change its settings, see why one stopped, and load them all
+again after adding or changing one. Your choices are kept in bt3_mods.txt. A mod starts switched off.
+
+The ones that come with the game: modern_hud (a HUD in the style of later games), modern_camera (inertia, tilt, hit
+reactions, distance, height and zoom), modern_look (anime shading, rim light, colours, ambient shadows), skill_list
+(your moves and their buttons while you hold charge), and two small examples to start from (example_hud,
+example_camera).
+
+How to write one: docs/port/mods.md in the source repository.
+"""
+
+
 def take_program(exe, out):
     """The program without the game's data, and its list, into the release folder. A program built from the blank
     tables (port/data) is that already; one built with the tables' values has them taken out by strip_data.py."""
@@ -173,6 +191,14 @@ def take_fonts(out, lic):
             shutil.copy2(p, out / "fonts" / p.relative_to(src))
             if p.name == "LICENSE":
                 shutil.copy2(p, lic / f"{p.parent.name}-fonts.txt")
+
+def take_example_mods(out):
+    """The example script mods (port/examples/mods) into mods/, each in its own folder. A mod starts switched off, so
+    they change nothing until the player switches one on in F1 > Mods. (The automatic update leaves mods/ alone: a
+    player who updates keeps their own mods and gets these from a fresh download.)"""
+    src = ROOT / "port/examples/mods"
+    for d in sorted(p for p in src.iterdir() if p.is_dir() and (p / "mod.lua").exists()):
+        shutil.copytree(d, out / "mods" / d.name)
 
 def take_tbo_art(out, lic):
     """The pictures of the Tenkaichi Budokai Online screens, and who made them (port/tbo/ui/CREDITS.md)."""
@@ -238,15 +264,17 @@ def main_win():
     shutil.copy2(ROOT / "port/third_party/xxhash/LICENSE", lic / "xxhash.txt")
     shutil.copy2(ROOT / "port/third_party/miniaudio/LICENSE", lic / "miniaudio.txt")
     shutil.copy2(ROOT / "port/third_party/miniz/LICENSE", lic / "miniz.txt")
+    shutil.copy2(ROOT / "port/third_party/lua/LICENSE", lic / "lua.txt")  # (the script mods)
     shutil.copy2(ROOT / "port/third_party/monocypher/LICENCE.md", lic / "monocypher.txt")  # (the update's signature check)
 
     take_fonts(out, lic)
     take_tbo_art(out, lic)
     (out / "textures").mkdir()
     (out / "textures/README.txt").write_text(TEXTURES_NOTE.replace("\n", "\r\n"))
-    for kind, note in (("stages", STAGES_NOTE), ("songs", SONGS_NOTE)):
+    for kind, note in (("stages", STAGES_NOTE), ("songs", SONGS_NOTE), ("mods", MODS_NOTE)):
         (out / kind).mkdir()
         (out / kind / "README.txt").write_text(note.replace("\n", "\r\n"))
+    take_example_mods(out)
     (lic / "sdl3.txt").write_text("SDL3 (SDL3.dll) is distributed under the zlib license: https://www.libsdl.org/license.php\n")
     for f in (out / "Tenkaichi3Decomp.exe", out / "Tenkaichi3Decomp-setup.exe"):
         subprocess.run([toolchain.PREFIX + "strip", "--strip-debug", str(f)], check=False)
@@ -322,15 +350,17 @@ def main_mac():
     shutil.copy2(ROOT / "port/third_party/xxhash/LICENSE", lic / "xxhash.txt")
     shutil.copy2(ROOT / "port/third_party/miniaudio/LICENSE", lic / "miniaudio.txt")
     shutil.copy2(ROOT / "port/third_party/miniz/LICENSE", lic / "miniz.txt")
+    shutil.copy2(ROOT / "port/third_party/lua/LICENSE", lic / "lua.txt")  # (the script mods)
     shutil.copy2(ROOT / "port/third_party/monocypher/LICENCE.md", lic / "monocypher.txt")  # (the update's signature check)
 
     take_fonts(out, lic)
     take_tbo_art(out, lic)
     (out / "textures").mkdir()
     (out / "textures/README.txt").write_text(TEXTURES_NOTE)
-    for kind, note in (("stages", STAGES_NOTE), ("songs", SONGS_NOTE)):
+    for kind, note in (("stages", STAGES_NOTE), ("songs", SONGS_NOTE), ("mods", MODS_NOTE)):
         (out / kind).mkdir()
         (out / kind / "README.txt").write_text(note)
+    take_example_mods(out)
     (lic / "sdl3.txt").write_text("SDL3 (lib/libSDL3.0.dylib) is distributed under the zlib license: https://www.libsdl.org/license.php\n")
     if zpath.exists():
         zpath.unlink()
@@ -375,15 +405,17 @@ def main():
     shutil.copy2(ROOT / "port/third_party/xxhash/LICENSE", lic / "xxhash.txt")
     shutil.copy2(ROOT / "port/third_party/miniaudio/LICENSE", lic / "miniaudio.txt")
     shutil.copy2(ROOT / "port/third_party/miniz/LICENSE", lic / "miniz.txt")
+    shutil.copy2(ROOT / "port/third_party/lua/LICENSE", lic / "lua.txt")  # (the script mods)
     shutil.copy2(ROOT / "port/third_party/monocypher/LICENCE.md", lic / "monocypher.txt")  # (the update's signature check)
 
     take_fonts(OUT, lic)
     take_tbo_art(OUT, lic)
     (OUT / "textures").mkdir()
     (OUT / "textures/README.txt").write_text(TEXTURES_NOTE)
-    for kind, note in (("stages", STAGES_NOTE), ("songs", SONGS_NOTE)):
+    for kind, note in (("stages", STAGES_NOTE), ("songs", SONGS_NOTE), ("mods", MODS_NOTE)):
         (OUT / kind).mkdir()
         (OUT / kind / "README.txt").write_text(note)
+    take_example_mods(OUT)
     (lic / "sdl3.txt").write_text("SDL3 (lib/libSDL3.so.0) is distributed under the zlib license: https://www.libsdl.org/license.php\n")
     for f in (OUT / "Tenkaichi3Decomp", OUT / "Tenkaichi3Decomp-setup"):
         subprocess.run(["strip", "--strip-debug", str(f)], check=False)  # the symbol names stay (crash reports use them)
@@ -442,7 +474,7 @@ as a mouse; "Exit game" ends the game. 1P vs 2P opens the console's Controllers 
 sideways, or two controllers.
 Saves are kept in saves/, as on the PC: they can be copied between the two. A file placed in gamedata/mods/<same
 path as the original> replaces the original. Texture packs (PCSX2 naming) go into textures/, stages and music from
-outside the disc into stages/ and songs/: see the note in each folder.
+outside the disc into stages/ and songs/, script mods (Lua) into mods/: see the note in each folder.
 Updates: the game says when a new release is out (F1 window > Update now, then Restart now); your saves, settings,
 game data and mods are not touched. launcher.nro is the launcher's copy that it takes from here by itself.
 
@@ -453,6 +485,13 @@ change of licence also under MIT, licenses/tenkaichi3decomp-mit.txt). The librar
 licences: licenses/. Its source, this release's tag included: https://github.com/excinus/Tenkaichi3Decomp-NX (the
 Switch's), from https://github.com/z3xox/Tenkaichi3Decomp (the port's).
 """
+
+
+# (the Switch: the window's keys there, and its renderer, OpenGL, has no pass for some of modern_look's effects)
+NX_MODS_NOTE = MODS_NOTE.replace("F1 > Mods lists them", "the settings window (+ and - together) > Mods lists them").replace(
+    "reactions, distance, height and zoom), modern_look (anime shading, rim light, colours, ambient shadows), skill_list",
+    "reactions, distance, height and zoom), modern_look (on the Switch: anime shading and rim light only), skill_list")
+assert "+ and - together" in NX_MODS_NOTE and "on the Switch" in NX_MODS_NOTE
 
 
 NX_LIBRARIES = """The Switch program (Tenkaichi3Decomp) is linked with these libraries besides the port's own (see the
@@ -471,7 +510,7 @@ other files here for those):
 def main_nx():
     """BT3_CC=nx64: the game's folder for the Switch (docs/port/switch_plan.md), laid out as the PC release folder: the
     program (an ELF the launcher loads) with its lists (.dat, .mem, .rel), the screen reader's lines, translations,
-    fonts, the online screens' pictures, the notes of textures/, songs/, stages/, README.txt, licenses/. It goes to
+    fonts, the online screens' pictures, the notes of textures/, songs/, stages/, mods/ (with the example script mods), README.txt, licenses/. It goes to
     atmosphere/contents/0100B73DEC000000/ on the SD card. With the launcher built (port/switch/launcher/build.sh, before
     this), its copy launcher.nro is in it (the launcher takes it from there). Then Tenkaichi3Decomp-switch.zip: that folder
     and switch/Tenkaichi3Decomp.nro as the SD card has them, from which port/switch/setup/zip.py makes the release's
@@ -504,15 +543,17 @@ def main_nx():
     shutil.copy2(ROOT / "port/third_party/xxhash/LICENSE", lic / "xxhash.txt")
     shutil.copy2(ROOT / "port/third_party/miniaudio/LICENSE", lic / "miniaudio.txt")
     shutil.copy2(ROOT / "port/third_party/miniz/LICENSE", lic / "miniz.txt")
+    shutil.copy2(ROOT / "port/third_party/lua/LICENSE", lic / "lua.txt")  # (the script mods)
     shutil.copy2(ROOT / "port/third_party/monocypher/LICENCE.md", lic / "monocypher.txt")
     (lic / "switch-libraries.txt").write_text(NX_LIBRARIES)
     take_fonts(NX_OUT, lic)
     take_tbo_art(NX_OUT, lic)
     (NX_OUT / "textures").mkdir()
     (NX_OUT / "textures/README.txt").write_text(TEXTURES_NOTE)
-    for kind, note in (("stages", STAGES_NOTE), ("songs", SONGS_NOTE)):
+    for kind, note in (("stages", STAGES_NOTE), ("songs", SONGS_NOTE), ("mods", NX_MODS_NOTE)):
         (NX_OUT / kind).mkdir()
         (NX_OUT / kind / "README.txt").write_text(note)
+    take_example_mods(NX_OUT)
     # the Switch's files as the SD card has them, which port/switch/setup/zip.py puts beside each system's setup in
     # the release's zips (Tenkaichi3Decomp-switch-windows.zip, -linux.zip, -macos.zip)
     if NX_ZIP.exists():
